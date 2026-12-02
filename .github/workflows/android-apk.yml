@@ -9,36 +9,41 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Get project
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Install dependencies
-        run: npm install
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
 
-      - name: Build web app
-        run: npm run build
-
-      - name: Sync Android
-        run: npx cap sync android
+      - name: Extract project
+        run: unzip -q Dolphin-Photo-Android-Native-Project.zip -d source
 
       - name: Build APK
+        shell: bash
         run: |
+          PACKAGE_JSON=$(find source -name package.json -print -quit)
+          if [ -z "$PACKAGE_JSON" ]; then
+            echo "Project package.json not found"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$PACKAGE_JSON")
+          cd "$PROJECT_DIR"
+          npm install
+          npm run build
+          npx cap sync android
           gradle -p android assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Dolphin-Photo-APK
-          path: android/app/build/outputs/apk/debug/*.apk
- 
+          path: source/**/android/app/build/outputs/apk/debug/*.apk
