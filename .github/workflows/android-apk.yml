@@ -1,4 +1,3 @@
-
 name: Build Dolphin Photo APK
 
 on:
@@ -12,40 +11,71 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - name: Set up Java
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          gradle-version: '8.13'
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
 
       - name: Extract Android project
+        shell: bash
         run: |
           mkdir -p extracted
           unzip -q Dolphin-Photo-Android-Native-Project.zip -d extracted
 
-      - name: Find Android project
+      - name: Locate Capacitor app
         shell: bash
         run: |
-          SETTINGS=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
-          if [ -z "$SETTINGS" ]; then
-            echo "ERROR: Android Gradle project not found in ZIP"
+          PACKAGE_JSON="$(find extracted -type f -name package.json -not -path '*/node_modules/*' -print -quit)"
+          if [ -z "$PACKAGE_JSON" ]; then
+            echo "::error::package.json was not found inside the project ZIP."
             exit 1
           fi
-          PROJECT_DIR=$(dirname "$SETTINGS")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Android project: $PROJECT_DIR"
 
-      - name: Build APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug --no-daemon
+          APP_DIR="$(dirname "$PACKAGE_JSON")"
+          if [ ! -f "$APP_DIR/capacitor.config.ts" ] && [ ! -f "$APP_DIR/capacitor.config.json" ] && [ ! -f "$APP_DIR/capacitor.config.js" ]; then
+            echo "::error::Capacitor config was not found beside package.json."
+            echo "Detected app directory: $APP_DIR"
+            exit 1
+          fi
+
+          if [ ! -d "$APP_DIR/android" ]; then
+            echo "::error::The android folder was not found beside package.json."
+            exit 1
+          fi
+
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+          echo "Android project directory: $APP_DIR"
+
+      - name: Install JavaScript dependencies
+        working-directory: ${{ env.APP_DIR }}
+        run: npm install
+
+      - name: Generate and sync Android dependencies
+        working-directory: ${{ env.APP_DIR }}
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: ${{ env.APP_DIR }}/android
+        shell: bash
+        run: |
+          if [ ! -f ./gradlew ]; then
+            echo "::error::Gradle wrapper (android/gradlew) is missing."
+            exit 1
+          fi
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Dolphin-Photo-APK
-          path: extracted/**/build/outputs/apk/debug/*.apk
+          path: ${{ env.APP_DIR }}/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
