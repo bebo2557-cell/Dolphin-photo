@@ -52,6 +52,14 @@ jobs:
           test -f www/index.html
           npx cap sync android
 
+      - name: Allow plugin repositories in Gradle
+        run: |
+          cd "$APP_DIR/android"
+          find . -path ./node_modules -prune -o \( -name "*.gradle" -o -name "*.gradle.kts" \) -print | while read f; do
+            sed -i 's/RepositoriesMode.FAIL_ON_PROJECT_REPOS/RepositoriesMode.PREFER_PROJECT/g' "$f"
+          done
+          grep -rn "repositoriesMode" . || true
+
       - name: Read Gradle version from wrapper properties
         id: gv
         run: |
