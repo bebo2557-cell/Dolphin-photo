@@ -9,7 +9,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -18,15 +18,17 @@ jobs:
           java-version: '21'
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: '**/package-lock.json'
 
       - name: Extract Android project
         shell: bash
         run: |
+          if [ ! -f Dolphin-Photo-Android-Native-Project.zip ]; then
+            echo "::error::Dolphin-Photo-Android-Native-Project.zip was not found in the repository root."
+            exit 1
+          fi
           mkdir -p extracted
           unzip -q Dolphin-Photo-Android-Native-Project.zip -d extracted
 
