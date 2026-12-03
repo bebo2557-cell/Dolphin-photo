@@ -44,7 +44,6 @@ jobs:
           APP_DIR="$(dirname "$PACKAGE_JSON")"
           if [ ! -f "$APP_DIR/capacitor.config.ts" ] && [ ! -f "$APP_DIR/capacitor.config.json" ] && [ ! -f "$APP_DIR/capacitor.config.js" ]; then
             echo "::error::Capacitor config was not found beside package.json."
-            echo "Detected app directory: $APP_DIR"
             exit 1
           fi
 
@@ -59,6 +58,26 @@ jobs:
       - name: Install JavaScript dependencies
         working-directory: ${{ env.APP_DIR }}
         run: npm install
+
+      - name: Correct Capacitor web assets path
+        working-directory: ${{ env.APP_DIR }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          config = Path("capacitor.config.json")
+          if not config.is_file():
+              raise SystemExit("ERROR: capacitor.config.json is missing")
+
+          data = json.loads(config.read_text(encoding="utf-8"))
+          if not Path("www/index.html").is_file():
+              raise SystemExit("ERROR: www/index.html is missing from the project ZIP")
+
+          data["webDir"] = "www"
+          config.write_text(json.dumps(data, indent=2) + "\\n", encoding="utf-8")
+          print("Capacitor webDir corrected to www")
 
       - name: Generate and sync Android dependencies
         working-directory: ${{ env.APP_DIR }}
