@@ -1,3 +1,4 @@
+
 name: Build Dolphin Photo APK
 
 on:
@@ -29,6 +30,7 @@ jobs:
             echo "::error::Dolphin-Photo-Android-Native-Project.zip was not found in the repository root."
             exit 1
           fi
+
           mkdir -p extracted
           unzip -q Dolphin-Photo-Android-Native-Project.zip -d extracted
 
@@ -36,12 +38,14 @@ jobs:
         shell: bash
         run: |
           PACKAGE_JSON="$(find extracted -type f -name package.json -not -path '*/node_modules/*' -print -quit)"
+
           if [ -z "$PACKAGE_JSON" ]; then
             echo "::error::package.json was not found inside the project ZIP."
             exit 1
           fi
 
           APP_DIR="$(dirname "$PACKAGE_JSON")"
+
           if [ ! -f "$APP_DIR/capacitor.config.ts" ] && [ ! -f "$APP_DIR/capacitor.config.json" ] && [ ! -f "$APP_DIR/capacitor.config.js" ]; then
             echo "::error::Capacitor config was not found beside package.json."
             exit 1
@@ -72,12 +76,18 @@ jobs:
               raise SystemExit("ERROR: capacitor.config.json is missing")
 
           data = json.loads(config.read_text(encoding="utf-8"))
+
           if not Path("www/index.html").is_file():
               raise SystemExit("ERROR: www/index.html is missing from the project ZIP")
 
           data["webDir"] = "www"
-          config.write_text(json.dumps(data, indent=2) + "\\n", encoding="utf-8")
+          config.write_text(
+              json.dumps(data, indent=2) + "\n",
+              encoding="utf-8"
+          )
+
           print("Capacitor webDir corrected to www")
+          PY
 
       - name: Generate and sync Android dependencies
         working-directory: ${{ env.APP_DIR }}
@@ -91,6 +101,7 @@ jobs:
             echo "::error::Gradle wrapper (android/gradlew) is missing."
             exit 1
           fi
+
           chmod +x ./gradlew
           ./gradlew assembleDebug --no-daemon
 
