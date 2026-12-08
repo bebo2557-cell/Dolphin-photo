@@ -46,7 +46,7 @@ jobs:
 
       - name: Fix Android minimum SDK
         run: |
-          find "$APP_DIR/android" -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i -E 's/minSdkVersion[[:space:]]+23/minSdkVersion 24/g; s/minSdk[[:space:]]*=[[:space:]]*23/minSdk = 24/g' {} +
+          find "$APP_DIR/android" -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i -E 's/minSdkVersion[[:space:]]+23/minSdkVersion 24/g; s/minSdk[[:space:]]+23/minSdk 24/g; s/minSdk[[:space:]]*=[[:space:]]*23/minSdk = 24/g' {} +
           find "$APP_DIR/android" -type f -name "AndroidManifest.xml" -exec sed -i 's/android:minSdkVersion="23"/android:minSdkVersion="24"/g' {} +
           grep -rn "minSdk" "$APP_DIR/android"
 
@@ -59,8 +59,9 @@ jobs:
 
       - name: Fix minimum SDK after Capacitor sync
         run: |
-          find "$APP_DIR/android" -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i -E 's/minSdkVersion[[:space:]]+23/minSdkVersion 24/g; s/minSdk[[:space:]]*=[[:space:]]*23/minSdk = 24/g' {} +
+          find "$APP_DIR/android" -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i -E 's/minSdkVersion[[:space:]]+23/minSdkVersion 24/g; s/minSdk[[:space:]]+23/minSdk 24/g; s/minSdk[[:space:]]*=[[:space:]]*23/minSdk = 24/g' {} +
           find "$APP_DIR/android" -type f -name "AndroidManifest.xml" -exec sed -i 's/android:minSdkVersion="23"/android:minSdkVersion="24"/g' {} +
+          echo "Checking minimum SDK:"
           grep -rn "minSdk" "$APP_DIR/android"
 
       - name: Allow plugin repositories in Gradle
