@@ -39,15 +39,16 @@ jobs:
           APP_DIR=$(dirname "$PKG")
           echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
 
-      - name: Fix Android minimum SDK
-        run: |
-          find "$APP_DIR/android" -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i -E 's/minSdkVersion[[:space:]]+23/minSdkVersion 24/g; s/minSdk[[:space:]]*=[[:space:]]*23/minSdk = 24/g' {} +
-          grep -rn "minSdk" "$APP_DIR/android"
-
       - name: Install npm dependencies
         run: |
           cd "$APP_DIR"
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Fix Android minimum SDK
+        run: |
+          find "$APP_DIR/android" -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i -E 's/minSdkVersion[[:space:]]+23/minSdkVersion 24/g; s/minSdk[[:space:]]*=[[:space:]]*23/minSdk = 24/g' {} +
+          find "$APP_DIR/android" -type f -name "AndroidManifest.xml" -exec sed -i 's/android:minSdkVersion="23"/android:minSdkVersion="24"/g' {} +
+          grep -rn "minSdk" "$APP_DIR/android"
 
       - name: Set webDir and sync Capacitor
         run: |
@@ -55,6 +56,12 @@ jobs:
           node -e "const fs=require('fs');const f='capacitor.config.json';const c=JSON.parse(fs.readFileSync(f,'utf8'));c.webDir='www';fs.writeFileSync(f,JSON.stringify(c,null,2));"
           test -f www/index.html
           npx cap sync android
+
+      - name: Fix minimum SDK after Capacitor sync
+        run: |
+          find "$APP_DIR/android" -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i -E 's/minSdkVersion[[:space:]]+23/minSdkVersion 24/g; s/minSdk[[:space:]]*=[[:space:]]*23/minSdk = 24/g' {} +
+          find "$APP_DIR/android" -type f -name "AndroidManifest.xml" -exec sed -i 's/android:minSdkVersion="23"/android:minSdkVersion="24"/g' {} +
+          grep -rn "minSdk" "$APP_DIR/android"
 
       - name: Allow plugin repositories in Gradle
         run: |
