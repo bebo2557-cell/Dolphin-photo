@@ -1,3 +1,4 @@
+
 name: Build Android APK
 
 on:
@@ -32,20 +33,23 @@ jobs:
         run: |
           ZIP=$(find . -name "Dolphin-Photo-Android-Native-Project.zip" -not -path "./.git/*" | head -n 1)
           if [ -z "$ZIP" ]; then echo "ZIP not found"; exit 1; fi
-          echo "Found ZIP: $ZIP"
           unzip -q "$ZIP" -d "$GITHUB_WORKSPACE/build-project"
           PKG=$(find "$GITHUB_WORKSPACE/build-project" -name package.json -not -path "*/node_modules/*" | head -n 1)
           if [ -z "$PKG" ]; then echo "package.json not found"; exit 1; fi
           APP_DIR=$(dirname "$PKG")
           echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
-          echo "App dir: $APP_DIR"
+
+      - name: Fix Android minimum SDK
+        run: |
+          find "$APP_DIR/android" -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i -E 's/minSdkVersion[[:space:]]+23/minSdkVersion 24/g; s/minSdk[[:space:]]*=[[:space:]]*23/minSdk = 24/g' {} +
+          grep -rn "minSdk" "$APP_DIR/android"
 
       - name: Install npm dependencies
         run: |
           cd "$APP_DIR"
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
-      - name: Set webDir to www and sync Capacitor
+      - name: Set webDir and sync Capacitor
         run: |
           cd "$APP_DIR"
           node -e "const fs=require('fs');const f='capacitor.config.json';const c=JSON.parse(fs.readFileSync(f,'utf8'));c.webDir='www';fs.writeFileSync(f,JSON.stringify(c,null,2));"
@@ -58,13 +62,11 @@ jobs:
           find . -path ./node_modules -prune -o \( -name "*.gradle" -o -name "*.gradle.kts" \) -print | while read f; do
             sed -i 's/RepositoriesMode.FAIL_ON_PROJECT_REPOS/RepositoriesMode.PREFER_PROJECT/g' "$f"
           done
-          grep -rn "repositoriesMode" . || true
 
-      - name: Read Gradle version from wrapper properties
+      - name: Read Gradle version
         id: gv
         run: |
           VER=$(grep distributionUrl "$APP_DIR/android/gradle/wrapper/gradle-wrapper.properties" | sed -E 's/.*gradle-([0-9.]+)-(bin|all)\.zip.*/\1/')
-          echo "Gradle version: $VER"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
 
       - name: Setup Gradle
@@ -79,7 +81,6 @@ jobs:
 
       - name: Check APK exists
         run: |
-          ls -la "$APP_DIR/android/app/build/outputs/apk/debug/"
           test -n "$(ls "$APP_DIR"/android/app/build/outputs/apk/debug/*.apk 2>/dev/null)"
 
       - name: Upload APK
